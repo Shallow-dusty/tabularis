@@ -83,6 +83,7 @@ describe('useSqlAutocompleteRegistration', () => {
             expect.any(Object),
             'upper',
             'mysql',
+            null,
         );
     });
 
@@ -117,6 +118,7 @@ describe('useSqlAutocompleteRegistration', () => {
             expect.any(Object),
             'upper',
             'mysql',
+            null,
         );
     });
 

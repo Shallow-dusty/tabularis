@@ -11,6 +11,7 @@ import {
     getSuggestionKinds,
 } from './sqlContext';
 import {maskNestedSqlBodies, parseDerivedTables} from './derivedTables';
+import {createJoinForeignKeyCompleter, parseJoinOnContext} from './autocompleteJoinFk';
 import {dialectOptions, type QuoteRule} from './sqlSplitter';
 import {resolveSqlSyntax, syntaxKeywords} from './sqlSyntax';
 import {
@@ -298,7 +299,12 @@ export const registerSqlAutocomplete = (
     client?: TypedCommandCaller,
     keywordCase: AutocompleteKeywordCase = 'match',
     driverId?: string | null,
+    database?: string | null,
 ) => {
+    const completeJoin =
+        connectionId && client
+            ? createJoinForeignKeyCompleter(client, connectionId, database, schema, driver)
+            : undefined;
     // Declared `sql_syntax` keywords and functions join the shared list.
     const keywords = syntaxKeywords(
         SQL_KEYWORDS,
@@ -623,6 +629,10 @@ export const registerSqlAutocomplete = (
                 return {suggestions: []};
             }
 
+            // Start FK metadata alongside column metadata, but only after an empty JOIN ON.
+            const joinContext = completeJoin && parseJoinOnContext(fullTextUntilPosition, driver);
+            const joinSuggestions = joinContext && completeJoin?.(joinContext);
+
             // ============================================
             // 2. CONTEXT-AWARE COLUMN SUGGESTIONS
             // ============================================
@@ -838,8 +848,17 @@ export const registerSqlAutocomplete = (
                     sortText: `0_0_${s.prefix}`,
                 }));
 
+            const foreignKeys = joinSuggestions && (await joinSuggestions);
             return {
                 suggestions: [
+                    ...(foreignKeys || []).map(({label, detail}) => ({
+                        label,
+                        detail,
+                        kind: monaco.languages.CompletionItemKind.Field,
+                        insertText: label,
+                        range,
+                        sortText: `0_0_${label}`,
+                    })),
                     ...snippetSuggestions,
                     ...contextColumnSuggestions,
                     ...tableSuggestions,

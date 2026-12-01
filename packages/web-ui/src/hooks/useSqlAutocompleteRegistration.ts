@@ -44,6 +44,10 @@ export function useSqlAutocompleteRegistration(connectionId: string | null, opti
         schema ?? (activeCapabilities?.schemas === true ? null : activeDatabaseName);
     const isMultiDb = usesMultiDatabaseLayout(activeCapabilities, selectedDatabases);
     const isNestedMultiDb = isSchemaBasedMultiDb(activeCapabilities, selectedDatabases);
+    // Flat multi-db drivers use the namespace as their database in metadata requests.
+    // Nested multi-db drivers need a separate database in addition to the schema.
+    const metadataDatabase =
+        tabDatabase ?? (isNestedMultiDb ? (activeDatabaseName ?? selectedDatabases[0]) : null);
 
     const enabled = options?.enabled ?? true;
 
@@ -124,6 +128,7 @@ export function useSqlAutocompleteRegistration(connectionId: string | null, opti
                 client,
                 keywordCase,
                 activeDriver,
+                metadataDatabase,
             );
 
             // E2E: expose the effective tables for tauri-wd tests. The bug: this
@@ -156,6 +161,7 @@ export function useSqlAutocompleteRegistration(connectionId: string | null, opti
         options?.monaco,
         schema,
         tabDatabase,
+        metadataDatabase,
         defaultNamespace,
         tables,
         activeDriver,
