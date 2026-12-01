@@ -2016,6 +2016,7 @@
     "runSelection": "Chạy vùng chọn",
     "copyWithoutComments": "Sao chép SQL không kèm comment",
     "runStatement": "Chạy câu lệnh",
+    "runStatementAndNext": "Chạy câu lệnh và chuyển đến câu tiếp theo",
     "runAll": "Chạy tất cả",
     "export": "Xuất",
     "connected": "Đã kết nối",

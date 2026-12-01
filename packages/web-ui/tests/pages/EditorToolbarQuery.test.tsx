@@ -27,6 +27,14 @@ let capturedRunToolbarQuery: ((sql: string) => Promise<QueryResult>) | undefined
 let capturedRefresh: (() => void) | undefined;
 let capturedRunQuery: ((query: string) => void) | undefined;
 let capturedRunMultipleQueries: ((queries: string[]) => void) | undefined;
+type SqlEditorProps = ComponentProps<
+    typeof import('@/components/ui/SqlEditorWrapper').SqlEditorWrapper
+>;
+type QueryParamsProps = ComponentProps<
+    typeof import('@/components/modals/QueryParamsModal').QueryParamsModal
+>;
+let capturedSqlEditor: SqlEditorProps | undefined;
+let capturedQueryParams: QueryParamsProps | undefined;
 // Same for the DataGrid's column statistics loader (issue #1001).
 type LoadColumnStats = NonNullable<ComponentProps<typeof DataGridType>['onLoadColumnStats']>;
 let capturedLoadColumnStats: LoadColumnStats | undefined;
@@ -123,7 +131,12 @@ vi.mock('@/components/modals/ExplainSelectionModal', () => ({
 }));
 vi.mock('@/components/modals/TabSwitcherModal', () => ({TabSwitcherModal: () => null}));
 vi.mock('@/components/modals/QueryModal', () => ({QueryModal: () => null}));
-vi.mock('@/components/modals/QueryParamsModal', () => ({QueryParamsModal: () => null}));
+vi.mock('@/components/modals/QueryParamsModal', () => ({
+    QueryParamsModal: (props: QueryParamsProps) => {
+        capturedQueryParams = props;
+        return null;
+    },
+}));
 vi.mock('@/components/modals/ErrorModal', () => ({ErrorModal: () => null}));
 vi.mock('@/components/modals/ExportProgressModal', () => ({
     ExportProgressModal: () => null,
@@ -133,14 +146,9 @@ vi.mock('@/components/ui/MultiResultPanel', () => ({MultiResultPanel: () => null
 vi.mock('@/components/ui/VisualQueryBuilder', () => ({VisualQueryBuilder: () => null}));
 vi.mock('@/components/ui/ContextMenu', () => ({ContextMenu: () => null}));
 vi.mock('@/components/ui/SqlEditorWrapper', () => ({
-    SqlEditorWrapper: ({
-        editorKey,
-        onChange,
-    }: {
-        editorKey: string;
-        onChange: (value: string) => void;
-    }) => {
-        mocks.sqlOnChange.set(editorKey, onChange);
+    SqlEditorWrapper: (props: SqlEditorProps) => {
+        capturedSqlEditor = props;
+        mocks.sqlOnChange.set(props.editorKey, props.onChange);
         return null;
     },
 }));
@@ -289,6 +297,187 @@ function Harness({initialTabs = [initialTab()]}: {initialTabs?: Tab[]}) {
 function executeQueryCalls() {
     return vi.mocked(invoke).mock.calls.filter(([command]) => command === 'execute_query');
 }
+
+describe('Run statement and move to next', () => {
+    const script = 'DELETE FROM jobs;\n-- next\nSELECT 2;';
+    const originalCapabilities = mocks.capabilities;
+
+    function mountConsole(sql = script, readOnly = false) {
+        let offset = 4;
+        let version = 1;
+        const at = (index: number) => ({lineNumber: 1, column: index + 1});
+        const model = {
+            getValue: () => sql,
+            getOffsetAt: (position: ReturnType<typeof at>) => position.column - 1,
+            getPositionAt: at,
+            getVersionId: () => version,
+        };
+        const editor = {
+            getValue: () => sql,
+            getModel: () => model,
+            getPosition: () => at(offset),
+            getSelection: () => null,
+            addAction: vi.fn(),
+            createContextKey: () => ({set: vi.fn()}),
+            onDidDispose: vi.fn(),
+            setPosition: vi.fn(),
+            revealPositionInCenterIfOutsideViewport: vi.fn(),
+            focus: vi.fn(),
+        };
+        render(
+            <Harness
+                initialTabs={[
+                    {
+                        ...initialTab('console-1'),
+                        type: 'console',
+                        query: sql,
+                        activeTable: null,
+                        result: null,
+                        isEditorOpen: true,
+                        readOnly,
+                    },
+                ]}
+            />,
+        );
+        expect(capturedSqlEditor?.onMount).toBeDefined();
+        act(() =>
+            capturedSqlEditor?.onMount?.(
+                editor as unknown as Parameters<NonNullable<SqlEditorProps['onMount']>>[0],
+                {} as Parameters<NonNullable<SqlEditorProps['onMount']>>[1],
+            ),
+        );
+        editor.focus.mockClear();
+        return {
+            editor,
+            at,
+            setOffset: (next: number) => {
+                offset = next;
+            },
+            changeBuffer: () => {
+                version++;
+            },
+        };
+    }
+
+    function deferred<T>() {
+        let resolve!: (value: T) => void;
+        const promise = new Promise<T>((done) => {
+            resolve = done;
+        });
+        return {promise, resolve};
+    }
+
+    beforeEach(() => {
+        mocks.connectionId = 'connection-1';
+        mocks.capabilities = {schemas: true, sql_dialect: 'postgres', identifier_quote: '"'};
+        capturedSqlEditor = undefined;
+        capturedQueryParams = undefined;
+        mocks.guard.mockReset().mockResolvedValue(true);
+        vi.mocked(invoke)
+            .mockReset()
+            .mockImplementation((command) =>
+                Promise.resolve(command === 'execute_query' ? initialResult : []),
+            );
+    });
+
+    afterEach(() => {
+        mocks.capabilities = originalCapabilities;
+    });
+
+    it('shares the current-statement guard and RPC, then reveals the next token at dispatch', async () => {
+        const {editor, at} = mountConsole();
+        await act(async () => capturedSqlEditor?.onRun());
+        expect(mocks.guard).toHaveBeenLastCalledWith(['DELETE FROM jobs']);
+        expect(executeQueryCalls()).toHaveLength(1);
+        const firstRun = executeQueryCalls()[0][1];
+        expect(editor.setPosition).not.toHaveBeenCalled();
+
+        const approval = deferred<boolean>();
+        const result = deferred<QueryResult>();
+        mocks.guard.mockReturnValueOnce(approval.promise);
+        vi.mocked(invoke).mockImplementation((command) =>
+            command === 'execute_query' ? result.promise : Promise.resolve([]),
+        );
+        expect(capturedSqlEditor?.onRunStatementAndNext).toBeDefined();
+        await act(async () => capturedSqlEditor?.onRunStatementAndNext?.());
+        expect(mocks.guard).toHaveBeenLastCalledWith(['DELETE FROM jobs']);
+        expect(executeQueryCalls()).toHaveLength(1);
+        expect(editor.setPosition).not.toHaveBeenCalled();
+
+        await act(async () => approval.resolve(true));
+        expect(executeQueryCalls()).toHaveLength(2);
+        expect(executeQueryCalls()[1][1]).toEqual(firstRun);
+        const next = at(script.indexOf('SELECT'));
+        expect(editor.setPosition).toHaveBeenCalledExactlyOnceWith(next);
+        expect(editor.revealPositionInCenterIfOutsideViewport).toHaveBeenCalledExactlyOnceWith(
+            next,
+        );
+        expect(editor.focus).toHaveBeenCalledOnce();
+        await act(async () => result.resolve(initialResult));
+    });
+
+    it.each(['denied', 'cancelled'])(
+        'does not advance or dispatch when the guard is %s',
+        async (outcome) => {
+            const {editor} = mountConsole();
+            if (outcome === 'denied') mocks.guard.mockResolvedValueOnce(false);
+            else {
+                const approval = deferred<boolean>();
+                mocks.guard.mockReturnValueOnce(approval.promise);
+                await act(async () => capturedSqlEditor?.onRunStatementAndNext?.());
+                expect(executeQueryCalls()).toHaveLength(0);
+                await act(async () => approval.resolve(false));
+            }
+            if (outcome === 'denied')
+                await act(async () => capturedSqlEditor?.onRunStatementAndNext?.());
+            expect(mocks.guard).toHaveBeenCalledExactlyOnceWith(['DELETE FROM jobs']);
+            expect(executeQueryCalls()).toHaveLength(0);
+            expect(editor.setPosition).not.toHaveBeenCalled();
+            expect(editor.revealPositionInCenterIfOutsideViewport).not.toHaveBeenCalled();
+        },
+    );
+
+    it('does not expose the console shortcut on a read-only tab', () => {
+        mountConsole(script, true);
+        expect(capturedSqlEditor?.onRunStatementAndNext).toBeUndefined();
+        expect(executeQueryCalls()).toHaveLength(0);
+    });
+
+    it('runs the final statement without moving the cursor', async () => {
+        const {editor, setOffset} = mountConsole();
+        setOffset(script.indexOf('SELECT'));
+        await act(async () => capturedSqlEditor?.onRunStatementAndNext?.());
+        expect(executeQueryCalls()).toHaveLength(1);
+        expect(executeQueryCalls()[0][1]).toMatchObject({query: '-- next\nSELECT 2'});
+        expect(editor.setPosition).not.toHaveBeenCalled();
+    });
+
+    it('does not move the cursor from a buffer edited during confirmation', async () => {
+        const {editor, changeBuffer} = mountConsole();
+        const approval = deferred<boolean>();
+        mocks.guard.mockReturnValueOnce(approval.promise);
+        await act(async () => capturedSqlEditor?.onRunStatementAndNext?.());
+        changeBuffer();
+        await act(async () => approval.resolve(true));
+        expect(executeQueryCalls()).toHaveLength(1);
+        expect(editor.setPosition).not.toHaveBeenCalled();
+    });
+
+    it('advances only when submitted parameters cause a guarded dispatch', async () => {
+        const sql = 'SELECT :value;\nSELECT 2;';
+        const {editor, at} = mountConsole(sql);
+        await act(async () => capturedSqlEditor?.onRunStatementAndNext?.());
+        expect(capturedQueryParams?.isOpen).toBe(true);
+        expect(executeQueryCalls()).toHaveLength(0);
+        expect(editor.setPosition).not.toHaveBeenCalled();
+        await act(async () => capturedQueryParams?.onClose());
+        expect(editor.setPosition).not.toHaveBeenCalled();
+        await act(async () => capturedSqlEditor?.onRunStatementAndNext?.());
+        await act(async () => capturedQueryParams?.onSubmit({value: '42'}));
+        expect(executeQueryCalls()).toHaveLength(1);
+        expect(editor.setPosition).toHaveBeenCalledExactlyOnceWith(at(sql.indexOf('SELECT 2')));
+    });
+});
 
 describe('runToolbarQuery database field', () => {
     beforeEach(() => {

@@ -1,7 +1,11 @@
+import {readFileSync, readdirSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {dirname, join} from 'node:path';
 import {describe, it, expect} from 'vitest';
 import shortcutDefs from '@/config/shortcuts.json';
 import {
     resolveMatch,
+    RUN_STATEMENT_AND_NEXT_SHORTCUT,
     matchesEvent,
     keyMatchesOverlap,
     connectionIndexFromShortcut,
@@ -444,6 +448,47 @@ describe('matchesReservedShortcut', () => {
 // ─── default shortcut conflicts ──────────────────────────────────────────────
 
 describe('default shortcut conflicts', () => {
+    it.each([
+        ['macOS', true],
+        ['Windows', false],
+        ['Linux', false],
+    ] as const)(
+        'keeps Shift+F9 available for a remappable editor shortcut on %s',
+        (_platform, isMac) => {
+            const defs = shortcutDefs as ShortcutDef[];
+            const def = defs.find(({id}) => id === RUN_STATEMENT_AND_NEXT_SHORTCUT)!;
+            expect(def).toMatchObject({category: 'editor', overridable: true});
+            const match = resolveMatch(def, {}, isMac);
+            expect(match).toEqual({shiftKey: true, key: 'F9'});
+            expect(matchesReservedShortcut(makeEvent({key: 'F9', shiftKey: true}), isMac)).toBe(
+                false,
+            );
+            for (const other of defs) {
+                if (other.id === def.id) continue;
+                expect(keyMatchesOverlap(match, resolveMatch(other, {}, isMac)), other.id).toBe(
+                    false,
+                );
+            }
+        },
+    );
+
+    it('uses an F9 key not claimed by the bundled Monaco editor defaults', () => {
+        const require = createRequire(import.meta.url);
+        const editorRoot = join(
+            dirname(require.resolve('monaco-editor/package.json')),
+            'esm/vs/editor',
+        );
+        const editorModules = readdirSync(editorRoot, {recursive: true}).filter((path) =>
+            path.endsWith('.js'),
+        );
+        expect(editorModules).toContain(join('contrib', 'clipboard', 'browser', 'clipboard.js'));
+        // Monaco's ESM build keeps the symbolic KeyCode alongside its numeric value.
+        // The standalone enum declaration is not a binding and uses bracket notation.
+        const registrationsUsingF9 = editorModules.filter((path) =>
+            /\bKeyCode\.F9\b/.test(readFileSync(join(editorRoot, path), 'utf8')),
+        );
+        expect(registrationsUsingF9).toEqual([]);
+    });
     it('keeps Jump to column rebindable and free of default conflicts', () => {
         const jump = shortcutDefs.find((shortcut) => shortcut.id === 'jump_to_column');
         expect(jump).toBeDefined();

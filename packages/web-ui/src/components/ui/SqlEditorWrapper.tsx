@@ -14,6 +14,7 @@ import {useSettings} from '@/hooks/useSettings';
 import {useAiInlineCompletion} from '@/hooks/useAiInlineCompletion';
 import type {AiInlineContext} from '@/utils/aiInlineCompletion';
 import {useKeybindings} from '@/hooks/useKeybindings';
+import {RUN_STATEMENT_AND_NEXT_SHORTCUT} from '@/utils/keybindings';
 import {CommandPaletteDispatchContext} from '@/contexts/CommandPaletteContext';
 import {getFontCSS} from '@/utils/settings';
 import {EDITOR_FONT_SIZE_DEFAULT, stepEditorFontSize} from '@/utils/editorFontSize';
@@ -57,6 +58,8 @@ interface SqlEditorWrapperProps {
     dialect?: DialectInput;
     /** Run the whole editor content (Mod+Shift+Enter). */
     onRunAll?: () => void;
+    /** Opts the active SQL console into the remappable run-and-advance shortcut. */
+    onRunStatementAndNext?: () => void;
     /**
      * Notified whenever what Run would execute changes: whether a selection is
      * active and how many statements the buffer holds. Lets the toolbar label
@@ -132,6 +135,7 @@ const SqlEditorInternal = ({
     options,
     dialect,
     onRunAll,
+    onRunStatementAndNext,
     onRunContextChange,
     foldPreview = false,
     cursorStatus = false,
@@ -158,6 +162,8 @@ const SqlEditorInternal = ({
     onRunRef.current = onRun;
     const onRunAllRef = useRef(onRunAll);
     onRunAllRef.current = onRunAll;
+    const onRunStatementAndNextRef = useRef(onRunStatementAndNext);
+    onRunStatementAndNextRef.current = onRunStatementAndNext;
     const onRunContextChangeRef = useRef(onRunContextChange);
     onRunContextChangeRef.current = onRunContextChange;
     const lastRunContextRef = useRef<RunContext | null>(null);
@@ -184,6 +190,8 @@ const SqlEditorInternal = ({
     const vimEnabled = settings.editorVimMode ?? false;
     const isRunShortcut = useCallback(
         (event: KeyboardEvent) =>
+            (onRunStatementAndNextRef.current !== undefined &&
+                matchesShortcutRef.current(event, RUN_STATEMENT_AND_NEXT_SHORTCUT)) ||
             ['run_query', 'run_query_editor', 'run_all', 'run_all_editor'].some((id) =>
                 matchesShortcutRef.current(event, id),
             ),
@@ -705,6 +713,17 @@ const SqlEditorInternal = ({
         // untouched. Ctrl+Shift+A conflicts with Monaco and must be handled here.
         editor.onKeyDown((e) => {
             if (isTextCompositionKeyEvent(e.browserEvent)) return;
+
+            const runStatementAndNext = onRunStatementAndNextRef.current;
+            if (
+                runStatementAndNext &&
+                matchesShortcutRef.current(e.browserEvent, RUN_STATEMENT_AND_NEXT_SHORTCUT)
+            ) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!e.browserEvent.repeat) runStatementAndNext();
+                return;
+            }
 
             const togglePalette = togglePaletteRef.current;
             if (

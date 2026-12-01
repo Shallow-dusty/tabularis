@@ -1,3 +1,5 @@
+export const RUN_STATEMENT_AND_NEXT_SHORTCUT = 'run_statement_and_next';
+
 export type ShortcutCategory = 'editor' | 'navigation' | 'data_grid' | 'notebook';
 
 export interface ShortcutDef {

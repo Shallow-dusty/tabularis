@@ -2006,6 +2006,7 @@
     "runSelection": "Patakbuhin ang napili",
     "copyWithoutComments": "Kopyahin ang SQL nang walang komento",
     "runStatement": "Patakbuhin ang statement",
+    "runStatementAndNext": "Patakbuhin ang statement at lumipat sa susunod",
     "runAll": "Patakbuhin lahat",
     "export": "I-export",
     "connected": "Nakakonekta",

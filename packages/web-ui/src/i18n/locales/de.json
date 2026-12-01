@@ -1992,6 +1992,7 @@
     "runSelection": "Auswahl ausführen",
     "copyWithoutComments": "SQL ohne Kommentare kopieren",
     "runStatement": "Anweisung ausführen",
+    "runStatementAndNext": "Anweisung ausführen und zur nächsten springen",
     "runAll": "Alle ausführen",
     "export": "Exportieren",
     "connected": "Verbunden",

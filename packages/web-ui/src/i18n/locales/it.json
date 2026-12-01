@@ -2039,6 +2039,7 @@
     "runSelection": "Esegui selezione",
     "copyWithoutComments": "Copia SQL senza commenti",
     "runStatement": "Esegui istruzione",
+    "runStatementAndNext": "Esegui l’istruzione e passa alla successiva",
     "runAll": "Esegui tutto",
     "export": "Esporta",
     "connected": "Connesso",

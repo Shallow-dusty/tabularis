@@ -1963,6 +1963,7 @@
     "runSelection": "运行选中内容",
     "copyWithoutComments": "复制不含注释的 SQL",
     "runStatement": "运行当前语句",
+    "runStatementAndNext": "运行当前语句并移至下一条",
     "runAll": "全部运行",
     "export": "导出",
     "connected": "已连接",

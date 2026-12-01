@@ -2,6 +2,13 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {SqlEditorWrapper} from '@/components/ui/SqlEditorWrapper';
 import {flushPendingEditorChanges} from '@/utils/pendingEditorChanges';
+import shortcutDefs from '@/config/shortcuts.json';
+import {
+    matchesEvent,
+    resolveMatch,
+    RUN_STATEMENT_AND_NEXT_SHORTCUT,
+    type ShortcutDef,
+} from '@/utils/keybindings';
 import {SettingsContext, DEFAULT_SETTINGS} from '@/contexts/SettingsContext';
 import {CommandPaletteDispatchContext} from '@/contexts/CommandPaletteContext';
 import type {ReactNode} from 'react';
@@ -966,6 +973,52 @@ describe('SqlEditorWrapper', () => {
             expect(event.preventDefault).not.toHaveBeenCalled();
             expect(settingsValue.updateSetting).not.toHaveBeenCalled();
         });
+    });
+
+    it('uses the remapped run-and-advance shortcut and ignores repeat and composition', () => {
+        const def = (shortcutDefs as ShortcutDef[]).find(
+            ({id}) => id === RUN_STATEMENT_AND_NEXT_SHORTCUT,
+        )!;
+        const override = {key: 'F8', altKey: true};
+        matchesShortcutMock.mockImplementation(
+            (event, id) =>
+                id === def.id &&
+                matchesEvent(
+                    event,
+                    resolveMatch(def, {[def.id]: {mac: override, win: override}}, false),
+                ),
+        );
+        const runAndNext = vi.fn();
+        render(
+            <SqlEditorWrapper
+                initialValue="SELECT 1; SELECT 2;"
+                onChange={mockOnChange}
+                onRun={mockOnRun}
+                onRunStatementAndNext={runAndNext}
+                editorKey="run-and-advance-shortcut"
+            />,
+            {wrapper},
+        );
+        const {keyDownHandlers} = mountCapturedEditor();
+        const press = (init: KeyboardEventInit) => {
+            const event = {
+                browserEvent: new KeyboardEvent('keydown', init),
+                preventDefault: vi.fn(),
+                stopPropagation: vi.fn(),
+            };
+            keyDownHandlers[0](event);
+            return event;
+        };
+
+        expect(press({key: 'F9', shiftKey: true}).preventDefault).not.toHaveBeenCalled();
+        expect(press({...override, isComposing: true}).preventDefault).not.toHaveBeenCalled();
+        expect(press({...override, repeat: true}).preventDefault).toHaveBeenCalledOnce();
+        expect(runAndNext).not.toHaveBeenCalled();
+        const event = press(override);
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+        expect(event.stopPropagation).toHaveBeenCalledOnce();
+        expect(runAndNext).toHaveBeenCalledOnce();
+        expect(mockOnRun).not.toHaveBeenCalled();
     });
 
     it('opens the action palette before Monaco consumes its shortcut', () => {

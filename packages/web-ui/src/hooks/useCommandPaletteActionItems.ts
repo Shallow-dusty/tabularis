@@ -4,7 +4,7 @@ import {useTranslation} from 'react-i18next';
 import type {TableTarget} from '@/types/databaseObjects';
 import {createBuiltInCommandItems} from '@/utils/builtInCommands';
 import {createConnectionCommandItems} from '@/utils/connectionCommandItems';
-import {formatShortcut} from '@/utils/keybindings';
+import {formatShortcut, RUN_STATEMENT_AND_NEXT_SHORTCUT} from '@/utils/keybindings';
 import {useCommandPaletteState} from './useCommandPalette';
 import {useKeybindings} from './useKeybindings';
 import {useActiveCommandPaletteScope} from './useCommandPaletteScope';
@@ -38,6 +38,7 @@ export function useCommandPaletteActionItems(
         const shortcutAvailable: Record<string, boolean> = {
             run_query_editor: !!focusContext?.inMonaco,
             run_all_editor: !!focusContext?.inMonaco,
+            [RUN_STATEMENT_AND_NEXT_SHORTCUT]: !!focusContext?.inMonaco,
             copy_selection: !focusContext?.inEditable,
         };
         const getShortcut = (shortcutId: string) => {

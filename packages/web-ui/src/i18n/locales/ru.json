@@ -2003,6 +2003,7 @@
     "runSelection": "Выполнить выделенное",
     "copyWithoutComments": "Копировать SQL без комментариев",
     "runStatement": "Выполнить инструкцию",
+    "runStatementAndNext": "Выполнить инструкцию и перейти к следующей",
     "runAll": "Выполнить все",
     "export": "Экспортировать",
     "connected": "Подключено",

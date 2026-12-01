@@ -5,6 +5,7 @@ import {createActiveEditorCommands} from '@/utils/editorCommands';
 const labels = {
     run: 'Run statement',
     runAll: 'Run all',
+    runStatementAndNext: 'Run statement and move to next',
     saveSqlFile: 'Save SQL file',
     closeTab: 'Close tab',
     aiGenerate: 'AI Assist: Generate SQL',
@@ -14,6 +15,7 @@ const labels = {
 const actions = () => ({
     run: vi.fn(),
     runAll: vi.fn(),
+    runStatementAndNext: vi.fn(),
     saveSqlFile: vi.fn(),
     closeTab: vi.fn(),
     aiGenerate: vi.fn(),
@@ -35,8 +37,15 @@ describe('createActiveEditorCommands', () => {
             actions: actions(),
         });
 
-        expect(Object.keys(commands)).toEqual(['closeTab', 'saveSqlFile', 'run', 'runAll']);
+        expect(Object.keys(commands)).toEqual([
+            'closeTab',
+            'saveSqlFile',
+            'run',
+            'runStatementAndNext',
+            'runAll',
+        ]);
         expect(commands.run?.label).toBe('Run statement');
+        expect(commands.runStatementAndNext?.label).toBe(labels.runStatementAndNext);
     });
 
     it('should keep close tab available when the console cannot run', () => {

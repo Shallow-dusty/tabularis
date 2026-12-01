@@ -4,6 +4,7 @@ import type {PaletteItem} from '@/types/palette';
 import {requestOpenDataFiles} from './dataFiles';
 import {createTableCountRequest, createTableConsoleRequest} from './databaseObjectActions';
 import {PINNED_PALETTE_RELEVANCE} from './paletteItems';
+import {RUN_STATEMENT_AND_NEXT_SHORTCUT} from './keybindings';
 import type {TableTransferCommands} from './tableTransferCommands';
 
 interface BuiltInCommandLabels {
@@ -280,6 +281,14 @@ export function createBuiltInCommandItems(
             editorCommands.run,
             ['run', 'execute', 'query', 'selection', 'statement'],
             'run_query_editor',
+        );
+    }
+    if (editorCommands?.runStatementAndNext) {
+        addEditorCommand(
+            'editor.run-statement-and-next',
+            editorCommands.runStatementAndNext,
+            ['run', 'execute', 'query', 'statement', 'next', 'cursor'],
+            RUN_STATEMENT_AND_NEXT_SHORTCUT,
         );
     }
     if (editorCommands?.runAll) {

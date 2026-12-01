@@ -2015,6 +2015,7 @@
     "runSelection": "Exécuter la sélection",
     "copyWithoutComments": "Copier le SQL sans commentaires",
     "runStatement": "Exécuter l'instruction",
+    "runStatementAndNext": "Exécuter l’instruction et passer à la suivante",
     "runAll": "Tout exécuter",
     "export": "Exporter",
     "connected": "Connecté",

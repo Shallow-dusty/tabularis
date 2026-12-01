@@ -2005,6 +2005,7 @@
     "runSelection": "選択箇所を実行",
     "copyWithoutComments": "コメントなしで SQL をコピー",
     "runStatement": "この文を実行",
+    "runStatementAndNext": "この文を実行して次の文へ移動",
     "runAll": "すべて実行",
     "export": "エクスポート",
     "connected": "接続済み",

@@ -28,6 +28,7 @@ export interface EditorCommand extends ResultCommand {
 export interface EditorCommands {
     run?: EditorCommand;
     runAll?: EditorCommand;
+    runStatementAndNext?: EditorCommand;
     saveSqlFile?: EditorCommand;
     closeTab?: EditorCommand;
     aiGenerate?: EditorCommand;

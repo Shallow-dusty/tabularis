@@ -2024,6 +2024,7 @@
         "runSelection": "執行選取內容",
         "copyWithoutComments": "複製不含註解的 SQL",
         "runStatement": "執行目前語句",
+        "runStatementAndNext": "執行目前語句並移至下一條",
         "runAll": "全部執行",
         "export": "匯出",
         "connected": "已連線",

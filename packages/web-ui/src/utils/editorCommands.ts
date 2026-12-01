@@ -13,6 +13,7 @@ interface CreateActiveEditorCommandsOptions {
     labels: {
         run: string;
         runAll: string;
+        runStatementAndNext: string;
         saveSqlFile: string;
         closeTab: string;
         aiGenerate: string;
@@ -21,6 +22,7 @@ interface CreateActiveEditorCommandsOptions {
     actions: {
         run: () => void | Promise<void>;
         runAll: () => void | Promise<void>;
+        runStatementAndNext?: () => void | Promise<void>;
         saveSqlFile: () => void | Promise<void>;
         closeTab: () => void | Promise<void>;
         aiGenerate: () => void;
@@ -78,6 +80,14 @@ export function createActiveEditorCommands({
         ...saveSqlFileCommand,
         ...aiCommands,
         run: {label: labels.run, execute: actions.run},
+        ...(tabType === 'console' && statementCount > 0 && actions.runStatementAndNext
+            ? {
+                  runStatementAndNext: {
+                      label: labels.runStatementAndNext,
+                      execute: actions.runStatementAndNext,
+                  },
+              }
+            : {}),
         ...(tabType === 'console' && statementCount > 1
             ? {runAll: {label: labels.runAll, execute: actions.runAll}}
             : {}),

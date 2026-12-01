@@ -20,6 +20,16 @@
     "overridable": false
   },
   {
+    "id": "run_statement_and_next",
+    "category": "editor",
+    "defaultMac": "⇧+F9",
+    "defaultWin": "Shift+F9",
+    "macMatch": {"shiftKey": true, "key": "F9"},
+    "winMatch": {"shiftKey": true, "key": "F9"},
+    "i18nKey": "editor.runStatementAndNext",
+    "overridable": true
+  },
+  {
     "id": "run_all",
     "category": "editor",
     "defaultMac": "⌘+⇧+F5",

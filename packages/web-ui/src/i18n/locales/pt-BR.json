@@ -2038,6 +2038,7 @@
     },
     "copyWithoutComments": "Copiar SQL sem comentários",
     "runStatement": "Executar instrução",
+    "runStatementAndNext": "Executar instrução e ir para a próxima",
     "noTabs": "Nenhuma aba aberta para esta conexão.",
     "newConsole": "Novo Console",
     "noActiveSession": "Nenhuma sessão ativa. Selecione uma conexão.",

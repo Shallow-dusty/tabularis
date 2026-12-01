@@ -2025,6 +2025,7 @@
     "runSelection": "Ejecutar selección",
     "copyWithoutComments": "Copiar SQL sin comentarios",
     "runStatement": "Ejecutar sentencia",
+    "runStatementAndNext": "Ejecutar sentencia y pasar a la siguiente",
     "runAll": "Ejecutar todo",
     "export": "Exportar",
     "connected": "Conectado",
