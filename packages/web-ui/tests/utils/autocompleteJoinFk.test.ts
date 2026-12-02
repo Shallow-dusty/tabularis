@@ -1,7 +1,12 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
+import type {TypedCommandCaller} from '@/api/contract';
 import type {DriverCapabilities} from '@/types/plugins';
 import type {ForeignKey} from '@/types/schema';
-import {buildJoinForeignKeySuggestions, parseJoinOnContext} from '@/utils/autocompleteJoinFk';
+import {
+    buildJoinForeignKeySuggestions,
+    createJoinForeignKeyCompleter,
+    parseJoinOnContext,
+} from '@/utils/autocompleteJoinFk';
 
 const pg = 'postgres';
 const brackets: DriverCapabilities = {
@@ -38,6 +43,47 @@ function suggestions(
 }
 
 const orders = {orders: [fk('orders_customer', 'customer_id', 'customers')]};
+
+describe('createJoinForeignKeyCompleter', () => {
+    it.each([
+        [false, 'aux.orders o JOIN aux.customers c', false, []],
+        [false, '"AuX".orders o JOIN "AuX".customers c', false, []],
+        [false, 'orders o JOIN "MaIn".customers c', true, ['MaIn', undefined]],
+        [
+            false,
+            'aux.other a JOIN orders o ON a.id = o.id JOIN main.customers c',
+            true,
+            ['main', undefined],
+        ],
+        [true, 'aux.orders o JOIN aux.customers c', true, ['aux', 'aux']],
+    ] as const)(
+        'with schemas=%s completes %s',
+        async (schemas, join, matches, requestedSchemas) => {
+            const driver: DriverCapabilities = {
+                ...brackets,
+                schemas,
+                file_based: true,
+                sql_dialect: 'sqlite',
+                identifier_quote: '"',
+            };
+            // A schema-less driver's metadata lookup ignores the requested schema.
+            const call = vi.fn(
+                async (_command: string, {tableName}: {tableName: string; schema?: string}) =>
+                    tableName === 'orders' ? orders.orders : [],
+            );
+            const client = {call} as unknown as TypedCommandCaller;
+            const context = parseJoinOnContext(`SELECT * FROM ${join} ON `, driver);
+            if (!context) throw new Error(`Expected a JOIN ON context: ${join}`);
+            const complete = createJoinForeignKeyCompleter(client, 'c1', null, null, driver);
+            const expected = matches
+                ? [{label: 'c.id = o.customer_id', detail: 'orders_customer · o → c'}]
+                : [];
+
+            expect.soft(await complete(context)).toEqual(expected);
+            expect(call.mock.calls.map(([, {schema}]) => schema)).toEqual(requestedSchemas);
+        },
+    );
+});
 
 describe('parseJoinOnContext', () => {
     it.each(['', 'INNER', 'LEFT', 'RIGHT', 'FULL OUTER', 'CROSS', 'OUTER'])(

@@ -362,9 +362,9 @@ export function createJoinForeignKeyCompleter(
                 ? driver.capabilities
                 : driver
             : undefined;
+    const mainOnlyFkMetadata = dialect === 'sqlite' && capabilities?.schemas === false;
     // Without schema support the autocomplete namespace can be a database filename.
-    const activeSchema =
-        dialect === 'sqlite' && capabilities?.schemas === false ? undefined : schema || undefined;
+    const activeSchema = mainOnlyFkMetadata ? undefined : schema || undefined;
     const cached = new Map<string, {rows: ForeignKey[]; until: number}>();
     const pending = new Map<string, Promise<ForeignKey[]>>();
 
@@ -413,15 +413,19 @@ export function createJoinForeignKeyCompleter(
     }
 
     return async (context: JoinContext): Promise<JoinSuggestion[]> => {
-        const isPhysical = (table: JoinTable) =>
-            Boolean(table.schema) || !context.cteKeys.has(nameKey(table.name));
-        if (!isPhysical(context.joined)) return [];
+        // Schema-less SQLite metadata can return main's FK for a same-named attached table.
+        const canReadForeignKeys = (table: JoinTable) =>
+            (Boolean(table.schema) || !context.cteKeys.has(nameKey(table.name))) &&
+            (!mainOnlyFkMetadata ||
+                table.schema === undefined ||
+                foldAscii(table.schema) === 'main');
+        if (!canReadForeignKeys(context.joined)) return [];
         const scoped = (table: JoinTable) => ({
             ...table,
             schema: table.schema ?? activeSchema,
         });
         const joined = scoped(context.joined);
-        const prior = context.prior.filter(isPhysical).map(scoped);
+        const prior = context.prior.filter(canReadForeignKeys).map(scoped);
         if (prior.length === 0) return [];
 
         // Metadata loads in parallel with regular columns, with a short UI budget.

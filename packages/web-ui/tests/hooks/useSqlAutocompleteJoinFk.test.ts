@@ -113,7 +113,7 @@ function setup(
     return {rerender, complete};
 }
 
-function setupSqlite() {
+function setupSqlite(schemas = false) {
     vi.mocked(useDatabase).mockReturnValue({
         ...state,
         activeSchema: null,
@@ -122,7 +122,7 @@ function setupSqlite() {
         activeCapabilities: {
             ...capabilities,
             file_based: true,
-            schemas: false,
+            schemas,
             sql_dialect: 'sqlite',
         },
     });
@@ -273,9 +273,28 @@ describe('JOIN FK completion through the SQL registration hook', () => {
             );
             expect(result).not.toContain(predicate);
         }
-        expect(fkRequests().slice(2)).toEqual([
-            {connectionId: 'c1', database: 'primary', schema: 'aux', tableName: 'customers'},
-        ]);
+        expect(fkRequests()).toHaveLength(2);
+    });
+
+    it.each([false, true])('completes an attached SQLite JOIN with schemas=%s', async (schemas) => {
+        const {complete} = setupSqlite(schemas);
+        const result = labels(
+            await complete('SELECT * FROM aux.orders o JOIN aux.customers c ON '),
+        );
+        const predicates = result.filter(
+            (label) => typeof label === 'string' && label.includes(' = '),
+        );
+        expect.soft(predicates).toEqual(schemas ? ['c.id = o.customer_id'] : []);
+        expect(result).toEqual(expect.arrayContaining(['id', 'AND']));
+        const tables = schemas ? ['customers', 'orders'] : [];
+        expect(fkRequests()).toEqual(
+            tables.map((tableName) => ({
+                connectionId: 'c1',
+                database: 'primary',
+                schema: 'aux',
+                tableName,
+            })),
+        );
     });
 
     it('keeps the active schema for a SQLite-dialect plugin with schema support', async () => {
