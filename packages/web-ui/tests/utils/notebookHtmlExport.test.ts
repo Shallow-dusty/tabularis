@@ -61,6 +61,68 @@ describe('notebookHtmlExport', () => {
         expect(html).toContain('42ms');
     });
 
+    it('places a visible SQL chart between its query and the unchanged result table', () => {
+        const cell = makeCell({
+            name: 'Totals <by month>',
+            content: 'SELECT month, total FROM sales',
+            result: {
+                columns: ['month', 'total'],
+                rows: [
+                    ['Jan', 3],
+                    ['Feb', 0],
+                ],
+                affected_rows: 0,
+            },
+            chartConfig: {type: 'bar', labelColumn: 'month', valueColumns: ['total']},
+        });
+        const html = exportNotebookToHtml('Results', [
+            makeCell({type: 'markdown', content: '# Sales'}),
+            cell,
+        ]);
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        expect(
+            Array.from(doc.querySelector('.sql-cell')!.children, ({tagName}) => tagName),
+        ).toEqual(['DIV', 'PRE', 'DIV', 'FIGURE', 'TABLE']);
+        expect(doc.querySelector('.markdown-cell h1')?.textContent).toBe('Sales');
+        expect(doc.querySelector('.sql-code')?.textContent).toBe(cell.content);
+        expect(doc.querySelector('figcaption')?.textContent).toBe(cell.name);
+        expect(doc.querySelectorAll('svg[role="img"]')).toHaveLength(1);
+        expect(
+            Array.from(doc.querySelectorAll('tbody td'), ({textContent}) => textContent),
+        ).toEqual(['Jan', '3', 'Feb', '0']);
+        expect(doc.querySelector('script, link[rel="stylesheet"], svg use, svg image')).toBeNull();
+        expect(doc.querySelector('style')?.textContent).toContain('prefers-color-scheme: light');
+    });
+
+    it('keeps exporting SQL and results when charts are hidden, loading, errored or unchartable', () => {
+        const cell = makeCell({
+            content: 'SELECT category, total FROM sales',
+            result: {columns: ['category', 'total'], rows: [['A', 5]], affected_rows: 0},
+            chartConfig: {type: 'line', labelColumn: 'category', valueColumns: ['total']},
+        });
+        const html = exportNotebookToHtml('Results', [
+            {...cell, isChartVisible: false},
+            {...cell, isLoading: true},
+            {...cell, error: 'query failed'},
+            {...cell, chartConfig: {type: 'line', labelColumn: 'missing', valueColumns: ['total']}},
+            {...cell, chartConfig: null, isChartVisible: true},
+            {...cell, isChartVisible: true},
+        ]);
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const cells = doc.querySelectorAll('.sql-cell');
+        expect(Array.from(cells, (node) => !!node.querySelector('svg[role="img"]'))).toEqual([
+            false,
+            false,
+            false,
+            false,
+            false,
+            true,
+        ]);
+        expect(doc.querySelectorAll('.sql-code')).toHaveLength(6);
+        expect(doc.querySelectorAll('.result-table')).toHaveLength(6);
+        expect(doc.querySelector('.cell-error')?.textContent).toBe('query failed');
+    });
+
     it('should render SQL cell errors', () => {
         const cells = [
             makeCell({

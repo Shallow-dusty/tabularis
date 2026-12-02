@@ -1,6 +1,7 @@
 import type {NotebookCell} from '@/types/notebook';
 import {formatCellValue} from './dataGrid';
 import {escapeHtml} from './escape';
+import {NOTEBOOK_CHART_CSS, renderNotebookChartSvg} from './notebookChartSvg';
 
 function renderMarkdownCell(content: string): string {
     // Basic markdown to HTML: headings, bold, italic, code, lists
@@ -55,6 +56,9 @@ function renderSqlCell(cell: NotebookCell, index: number): string {
             html += ` · ${Math.round(cell.executionTime)}ms`;
         }
         html += `</div>`;
+        if (cell.chartConfig && cell.isChartVisible !== false && !cell.isLoading && !cell.error) {
+            html += renderNotebookChartSvg(cell.result, cell.chartConfig, cell.name);
+        }
         html += `<table class="result-table">`;
         html += `<thead><tr>${cell.result.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>`;
         html += `<tbody>`;
@@ -91,6 +95,7 @@ const CSS = `
   li { margin: .25rem 0; }
   hr { border: none; border-top: 1px solid #21262d; margin: 1.5rem 0; }
   strong { color: #f0f6fc; }
+  ${NOTEBOOK_CHART_CSS}
 `;
 
 export function exportNotebookToHtml(title: string, cells: NotebookCell[]): string {
